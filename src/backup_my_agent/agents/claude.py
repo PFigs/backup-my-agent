@@ -8,6 +8,7 @@ from backup_my_agent.agents.base import (
     ProjectConfigFile,
     ProjectInfo,
 )
+from backup_my_agent.backup import _matches_pattern
 from backup_my_agent.git import (
     get_repo_root,
     is_file_ignored,
@@ -37,11 +38,14 @@ class ClaudeAgent(Agent):
             ],
             sensitive_patterns=[
                 ".credentials.json",
-                "history.jsonl",
+                "*.jsonl",
                 "stats-cache.json",
+                "sessions-index.json",
             ],
             cache_patterns=[
                 "**/.git/**",
+                ".cache/**",
+                "backups/**",
                 "cache/**",
                 "debug/**",
                 "todos/**",
@@ -135,10 +139,18 @@ class ClaudeAgent(Agent):
                 )
             )
 
+        exclude_patterns = (
+            self.defaults.cache_patterns
+            + self.defaults.sensitive_patterns
+            + self.defaults.exclude_patterns
+        )
         claude_dir = repo_path / ".claude"
         if claude_dir.exists() and claude_dir.is_dir():
             for file_path in claude_dir.rglob("*"):
                 if not file_path.is_file():
+                    continue
+                rel_to_claude = str(file_path.relative_to(claude_dir))
+                if any(_matches_pattern(rel_to_claude, p) for p in exclude_patterns):
                     continue
                 rel_path = file_path.relative_to(repo_path)
                 tracked = is_file_tracked(repo_root, file_path) if repo_root else False

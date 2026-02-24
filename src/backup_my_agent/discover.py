@@ -118,13 +118,6 @@ def _build_excludes(agent: Agent) -> list[str]:
     excludes.extend(defaults.sensitive_patterns)
     excludes.extend(defaults.cache_patterns)
     excludes.extend(defaults.exclude_patterns)
-
-    console.print("\n[dim]Excluding sensitive/cache patterns:[/dim]")
-    for pattern in excludes[:5]:
-        console.print(f"  [dim]- {pattern}[/dim]")
-    if len(excludes) > 5:
-        console.print(f"  [dim]... and {len(excludes) - 5} more[/dim]")
-
     return excludes
 
 

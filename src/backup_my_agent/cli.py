@@ -163,19 +163,14 @@ def backup(
     plan = load_plan(plan_name)
     agent_name = plan_name.split("-")[0] if "-" in plan_name else plan_name
 
-    console.print(f"\n[bold]Running backup:[/bold] {plan.name}")
-    console.print(f"[bold]Destination:[/bold] {plan.destination}")
-
     try:
-        with console.status("[bold]Cloning repository...[/bold]"):
+        with console.status(f"[bold]Backing up {plan.name}...[/bold]"):
             repo_ctx = clone_repo(plan.destination)
             repo_path = repo_ctx.__enter__()
-        console.print("[green]Repository cloned[/green]")
 
         try:
             with console.status("[bold]Copying files...[/bold]"):
                 mappings = run_backup(plan, repo_path, agent_name)
-            console.print(f"[green]Copied {len(mappings)} files[/green]")
 
             stage_all(repo_path)
 
@@ -183,13 +178,13 @@ def backup(
                 console.print("[yellow]No changes to commit[/yellow]")
                 return
 
-            with console.status("[bold]Committing...[/bold]"):
-                commit_hash = commit(repo_path, message)
-            console.print(f"[green]Committed:[/green] {commit_hash[:8]}")
-
             with console.status("[bold]Pushing...[/bold]"):
+                commit_hash = commit(repo_path, message)
                 push(repo_path)
-            console.print("[green]Pushed to remote[/green]")
+
+            console.print(
+                f"[green]Backed up {len(mappings)} files[/green] ({commit_hash[:8]})"
+            )
 
         finally:
             repo_ctx.__exit__(None, None, None)
@@ -197,8 +192,6 @@ def backup(
     except Exception as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
-
-    console.print("\n[green]Backup complete![/green]")
 
 
 @app.command()
@@ -220,64 +213,58 @@ def restore(
     plan = load_plan(plan_name)
     agent_name = plan_name.split("-")[0] if "-" in plan_name else plan_name
 
-    console.print(f"\n[bold]Restoring from:[/bold] {plan.name}")
-    console.print(f"[bold]Source:[/bold] {plan.destination}")
+    try:
+        with clone_repo(plan.destination) as repo_path:
+            agent_dir = repo_path / agent_name
+            if not agent_dir.exists():
+                console.print(f"[yellow]No files found for agent '{agent_name}'[/yellow]")
+                return
 
-    with console.status("[bold]Cloning repository...[/bold]"):
-        try:
-            with clone_repo(plan.destination) as repo_path:
-                console.print("[green]Repository cloned[/green]")
+            sources_by_name = {s.name: s for s in plan.sources}
+            preview_files = []
 
-                agent_dir = repo_path / agent_name
-                if not agent_dir.exists():
-                    console.print(f"[yellow]No files found for agent '{agent_name}'[/yellow]")
+            for file_path in agent_dir.rglob("*"):
+                if not file_path.is_file():
+                    continue
+
+                rel_to_agent = file_path.relative_to(agent_dir)
+                parts = rel_to_agent.parts
+
+                if parts[0] in sources_by_name and parts[0] != "global":
+                    source = sources_by_name[parts[0]]
+                    rel_path = Path(*parts[1:])
+                elif "global" in sources_by_name:
+                    source = sources_by_name["global"]
+                    rel_path = rel_to_agent
+                else:
+                    continue
+
+                dest_path = source.base_path / rel_path
+                preview_files.append((rel_to_agent, dest_path))
+
+            if not preview_files:
+                console.print("[yellow]No matching files to restore[/yellow]")
+                return
+
+            console.print("\n[bold]Files to restore:[/bold]\n")
+            for rel, dest in preview_files:
+                console.print(f"  {rel} [dim]->[/dim] {dest}")
+
+            console.print(f"\n[bold]Total files:[/bold] {len(preview_files)}")
+
+            if not force:
+                from rich.prompt import Confirm
+
+                if not Confirm.ask("\nProceed with restore?", default=False):
+                    console.print("[yellow]Cancelled[/yellow]")
                     return
 
-                sources_by_name = {s.name: s for s in plan.sources}
-                preview_files = []
+            mappings = run_restore(plan, repo_path, agent_name)
+            console.print(f"\n[green]Restored {len(mappings)} files[/green]")
 
-                for file_path in agent_dir.rglob("*"):
-                    if not file_path.is_file():
-                        continue
-
-                    rel_to_agent = file_path.relative_to(agent_dir)
-                    parts = rel_to_agent.parts
-
-                    if parts[0] in sources_by_name and parts[0] != "global":
-                        source = sources_by_name[parts[0]]
-                        rel_path = Path(*parts[1:])
-                    elif "global" in sources_by_name:
-                        source = sources_by_name["global"]
-                        rel_path = rel_to_agent
-                    else:
-                        continue
-
-                    dest_path = source.base_path / rel_path
-                    preview_files.append((rel_to_agent, dest_path))
-
-                if not preview_files:
-                    console.print("[yellow]No matching files to restore[/yellow]")
-                    return
-
-                console.print("\n[bold]Files to restore:[/bold]\n")
-                for rel, dest in preview_files:
-                    console.print(f"  {rel} [dim]->[/dim] {dest}")
-
-                console.print(f"\n[bold]Total files:[/bold] {len(preview_files)}")
-
-                if not force:
-                    from rich.prompt import Confirm
-
-                    if not Confirm.ask("\nProceed with restore?", default=False):
-                        console.print("[yellow]Cancelled[/yellow]")
-                        return
-
-                mappings = run_restore(plan, repo_path, agent_name)
-                console.print(f"\n[green]Restored {len(mappings)} files[/green]")
-
-        except Exception as e:
-            console.print(f"[red]Error:[/red] {e}")
-            raise typer.Exit(1)
+    except Exception as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
 
 
 def _resolve_plan_name(plan_name: str | None) -> str | None:

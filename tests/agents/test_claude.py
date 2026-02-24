@@ -69,6 +69,35 @@ def test_get_project_config_files(mock_project_repo):
     assert paths == {"CLAUDE.md", ".claude/settings.json"}
 
 
+def test_get_project_config_files_skips_excluded(mock_project_repo):
+    """Test that cache dirs, sensitive files, and other excludes are filtered."""
+    from backup_my_agent.agents.base import ProjectInfo
+
+    agent = ClaudeAgent()
+
+    project = ProjectInfo(
+        name="project",
+        encoded_name="-home-user-project",
+        original_path=str(mock_project_repo),
+        config_path=mock_project_repo,
+    )
+
+    config_files = agent.get_project_config_files(project)
+    paths = {cf.relative_path for cf in config_files}
+
+    # Cache directories
+    assert ".claude/plugins/some-plugin.json" not in paths
+    assert ".claude/.cache/data.bin" not in paths
+    assert ".claude/.git/HEAD" not in paths
+    assert ".claude/cache/changelog.md" not in paths
+    assert ".claude/backups/backup.json" not in paths
+    # Sensitive patterns
+    assert ".claude/.credentials.json" not in paths
+    assert ".claude/history.jsonl" not in paths
+    # Valid config should still be included
+    assert ".claude/settings.json" in paths
+
+
 def test_detects_gitignored_status(mock_project_repo):
     """Test that config files correctly report is_ignored status."""
     from backup_my_agent.agents.base import ProjectInfo

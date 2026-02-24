@@ -44,18 +44,6 @@ def test_plans_lists_saved(mock_plans_dir):
 
 def test_backup_full_workflow(mock_plans_dir, mock_claude_config, bare_git_repo, tmp_path):
     """Test full backup workflow: clone, copy, commit (skip push for local)."""
-    # Configure git user globally for the test
-    subprocess.run(
-        ["git", "config", "--global", "user.email", "test@test.com"],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "--global", "user.name", "Test User"],
-        check=True,
-        capture_output=True,
-    )
-
     source = Source(
         name="global",
         base_path=mock_claude_config,
@@ -72,27 +60,11 @@ def test_backup_full_workflow(mock_plans_dir, mock_claude_config, bare_git_repo,
     result = runner.invoke(app, ["backup", "claude-backup"])
 
     assert result.exit_code == 0
-    assert "Repository cloned" in result.output
-    assert "Copied" in result.output
-    assert "Committed" in result.output
-    assert "Pushed to remote" in result.output
-    assert "Backup complete" in result.output
+    assert "Backed up" in result.output
 
 
 def test_backup_preserves_contents(mock_plans_dir, mock_claude_config, bare_git_repo, tmp_path):
     """Test that backup preserves file contents correctly."""
-    # Configure git user
-    subprocess.run(
-        ["git", "config", "--global", "user.email", "test@test.com"],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "--global", "user.name", "Test User"],
-        check=True,
-        capture_output=True,
-    )
-
     # Write specific content to test file
     (mock_claude_config / "CLAUDE.md").write_text("# My Custom Config\nLine 2")
 
@@ -151,17 +123,6 @@ def test_version_flag():
 
 def test_restore_full_workflow(mock_plans_dir, mock_claude_config, bare_git_repo, tmp_path):
     """Test full restore workflow: backup, then restore to new location."""
-    subprocess.run(
-        ["git", "config", "--global", "user.email", "test@test.com"],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "--global", "user.name", "Test User"],
-        check=True,
-        capture_output=True,
-    )
-
     original_content = "# Original Content\nWith some data"
     (mock_claude_config / "CLAUDE.md").write_text(original_content)
 
@@ -180,7 +141,7 @@ def test_restore_full_workflow(mock_plans_dir, mock_claude_config, bare_git_repo
 
     result = runner.invoke(app, ["backup", "claude-restore-test"])
     assert result.exit_code == 0
-    assert "Backup complete" in result.output
+    assert "Backed up" in result.output
 
     (mock_claude_config / "CLAUDE.md").unlink()
     (mock_claude_config / "skills" / "test.md").unlink()
@@ -201,17 +162,6 @@ def test_restore_full_workflow(mock_plans_dir, mock_claude_config, bare_git_repo
 
 def test_restore_shows_preview(mock_plans_dir, mock_claude_config, bare_git_repo, tmp_path):
     """Test that restore command shows file preview before restoring."""
-    subprocess.run(
-        ["git", "config", "--global", "user.email", "test@test.com"],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "--global", "user.name", "Test User"],
-        check=True,
-        capture_output=True,
-    )
-
     source = Source(
         name="global",
         base_path=mock_claude_config,

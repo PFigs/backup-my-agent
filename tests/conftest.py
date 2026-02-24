@@ -1,10 +1,22 @@
 """Shared test fixtures."""
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 import pytest
+
+
+@pytest.fixture(scope="session", autouse=True)
+def git_env():
+    """Isolate tests from user's global git config."""
+    os.environ["GIT_CONFIG_GLOBAL"] = "/dev/null"
+    os.environ["GIT_CONFIG_SYSTEM"] = "/dev/null"
+    os.environ["GIT_AUTHOR_NAME"] = "Test"
+    os.environ["GIT_AUTHOR_EMAIL"] = "test@test.com"
+    os.environ["GIT_COMMITTER_NAME"] = "Test"
+    os.environ["GIT_COMMITTER_EMAIL"] = "test@test.com"
 
 
 @pytest.fixture
@@ -62,6 +74,19 @@ def mock_project_repo(tmp_path):
     (project / ".gitignore").write_text(".claude/\n")
     (project / ".claude").mkdir()
     (project / ".claude" / "settings.json").write_text("{}")
+    # Files/dirs that should be excluded by get_project_config_files
+    (project / ".claude" / "plugins").mkdir()
+    (project / ".claude" / "plugins" / "some-plugin.json").write_text("{}")
+    (project / ".claude" / ".cache").mkdir()
+    (project / ".claude" / ".cache" / "data.bin").write_text("cache")
+    (project / ".claude" / ".git").mkdir()
+    (project / ".claude" / ".git" / "HEAD").write_text("ref: refs/heads/main")
+    (project / ".claude" / "cache").mkdir()
+    (project / ".claude" / "cache" / "changelog.md").write_text("log")
+    (project / ".claude" / "backups").mkdir()
+    (project / ".claude" / "backups" / "backup.json").write_text("{}")
+    (project / ".claude" / ".credentials.json").write_text("{}")
+    (project / ".claude" / "history.jsonl").write_text("")
     subprocess.run(["git", "add", ".gitignore"], cwd=project, check=True, capture_output=True)
     subprocess.run(
         ["git", "commit", "-m", "gitignore"],
