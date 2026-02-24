@@ -14,6 +14,19 @@ class GitError(Exception):
     pass
 
 
+_GIT_CONFIG_KEYS = [
+    "user.name",
+    "user.email",
+    "user.signingkey",
+    "commit.gpgsign",
+    "gpg.format",
+    "gpg.program",
+    "gpg.ssh.defaultKeyCommand",
+    "gpg.ssh.allowedSignersFile",
+    "core.sshCommand",
+]
+
+
 def is_local_path(repo_url: str) -> bool:
     """Check if a repo URL is a local filesystem path."""
     return repo_url.startswith("/") or repo_url.startswith("~") or repo_url.startswith(".")
@@ -35,6 +48,22 @@ def _run_git(args: list[str], cwd: Path | None = None) -> str:
         raise GitError(f"Git command failed: {' '.join(cmd)}\n{e.stderr}") from e
 
 
+def _read_git_config(key: str) -> str | None:
+    """Read a git config value from the user's effective config."""
+    try:
+        return _run_git(["config", key])
+    except GitError:
+        return None
+
+
+def _configure_repo_identity(repo_path: Path) -> None:
+    """Copy git identity and signing config from user's environment to a repo."""
+    for key in _GIT_CONFIG_KEYS:
+        value = _read_git_config(key)
+        if value:
+            _run_git(["config", key, value], cwd=repo_path)
+
+
 @contextmanager
 def clone_repo(repo_url: str) -> Iterator[Path]:
     """Clone a repo to a temp directory, yield the path, then clean up.
@@ -48,6 +77,7 @@ def clone_repo(repo_url: str) -> Iterator[Path]:
     with tempfile.TemporaryDirectory(prefix="backup-my-agent-") as tmpdir:
         repo_path = Path(tmpdir) / "repo"
         _run_git(["clone", repo_url, str(repo_path)])
+        _configure_repo_identity(repo_path)
         yield repo_path
 
 
