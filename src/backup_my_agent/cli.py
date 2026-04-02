@@ -1,5 +1,6 @@
 """CLI entry point for backup-my-agent."""
 
+import logging
 from pathlib import Path
 from typing import Annotated
 
@@ -22,6 +23,13 @@ app = typer.Typer(
 console = Console()
 
 
+def _setup_debug_logging() -> None:
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format="%(name)s %(levelname)s: %(message)s",
+    )
+
+
 def version_callback(value: bool) -> None:
     if value:
         console.print(f"backup-my-agent {__version__}")
@@ -34,9 +42,14 @@ def main(
         bool,
         typer.Option("--version", "-v", callback=version_callback, is_eager=True),
     ] = False,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", help="Enable debug logging for git operations"),
+    ] = False,
 ) -> None:
     """Backup agent configuration files to a git repository."""
-    pass
+    if verbose:
+        _setup_debug_logging()
 
 
 @app.command()
@@ -182,9 +195,7 @@ def backup(
                 commit_hash = commit(repo_path, message)
                 push(repo_path)
 
-            console.print(
-                f"[green]Backed up {len(mappings)} files[/green] ({commit_hash[:8]})"
-            )
+            console.print(f"[green]Backed up {len(mappings)} files[/green] ({commit_hash[:8]})")
 
         finally:
             repo_ctx.__exit__(None, None, None)
