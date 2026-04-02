@@ -7,6 +7,10 @@
 !uv.lock
 !README.md
 
+# Allow GitHub workflows
+!.github/
+!.github/**
+
 # Allow source
 !src/
 !src/**
