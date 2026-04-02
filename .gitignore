@@ -3,6 +3,7 @@
 
 # Allow project files
 !.gitignore
+!.pre-commit-config.yaml
 !pyproject.toml
 !uv.lock
 !README.md
